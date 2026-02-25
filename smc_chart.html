@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="fa" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>XAU/USD — SMC Structure</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;700;800&display=swap');
+
+:root {
+  --bg:       #060a12;
+  --bg2:      #0a1020;
+  --bg3:      #0f1a2e;
+  --border:   #1a2d4a;
+  --text:     #c8d8f0;
+  --muted:    #3a5070;
+  --bull:     #00d4aa;
+  --bear:     #ff4560;
+  --bull-dim: rgba(0,212,170,0.15);
+  --bear-dim: rgba(255,69,96,0.15);
+  --gold:     #f0b429;
+  --accent:   #3b7fff;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+#header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+#header .symbol {
+  font-family: 'Syne', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+#header .meta {
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  gap: 16px;
+}
+#header .meta span { color: var(--text); }
+
+/* ── Controls ── */
+#controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 20px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.ctrl-group label { white-space: nowrap; }
+.ctrl-group input[type=number], .ctrl-group select {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  width: 70px;
+}
+.ctrl-group select { width: auto; }
+.btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 4px 14px;
+  border-radius: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: opacity .2s;
+}
+.btn:hover { opacity: .8; }
+
+/* ── Legend ── */
+#legend {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 5px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.leg-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.leg-circle {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  border: 2px solid;
+  flex-shrink: 0;
+}
+.leg-circle.double::after {
+  content: '';
+  position: absolute;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid;
+  top: -5px; left: -5px;
+}
+.leg-item .rings {
+  position: relative;
+  width: 20px; height: 20px;
+  display: flex; align-items: center; justify-content: center;
+}
+.ring-inner {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  border: 2px solid;
+}
+.ring-outer {
+  position: absolute;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid;
+}
+
+/* ── Chart ── */
+#chart-wrap {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+#chart-scroll {
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+svg { display: block; }
+
+.candle-bull { fill: var(--bull); }
+.candle-bear { fill: var(--bear); }
+.wick-bull   { stroke: var(--bull); }
+.wick-bear   { stroke: var(--bear); }
+
+.swing-line-bull { stroke: var(--bull); stroke-dasharray: 4,3; stroke-width: 1; fill: none; opacity: .6; }
+.swing-line-bear { stroke: var(--bear); stroke-dasharray: 4,3; stroke-width: 1; fill: none; opacity: .6; }
+
+.swing-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* Tooltip */
+#tip {
+  position: fixed;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 13px;
+  font-size: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .1s;
+  z-index: 999;
+  min-width: 160px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.7);
+}
+#tip .tip-title { font-size: 11px; font-weight: 700; margin-bottom: 5px; color: var(--gold); }
+#tip .tip-row   { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 2px; }
+#tip .tip-key   { color: var(--muted); }
+
+/* Scrollbar */
+#chart-scroll::-webkit-scrollbar { height: 5px; }
+#chart-scroll::-webkit-scrollbar-track { background: var(--bg2); }
+#chart-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div class="symbol">XAU/USD <span style="font-size:13px;color:var(--muted);font-weight:400">▸ SMC Structure</span></div>
+  <div class="meta">
+    <div>Timeframe: <span id="hd-tf">5min</span></div>
+    <div>Candles: <span id="hd-cnt">100</span></div>
+    <div>Pip filter: <span id="hd-pip">30</span></div>
+    <div style="color:var(--bull)">● Bull</div>
+    <div style="color:var(--bear)">● Bear</div>
+  </div>
+</div>
+
+<div id="controls">
+  <div class="ctrl-group">
+    <label>نماد:</label>
+    <select id="ctrl-symbol">
+      <option value="XAU/USD">XAU/USD</option>
+      <option value="EUR/USD">EUR/USD</option>
+      <option value="BTC/USD">BTC/USD</option>
+    </select>
+  </div>
+  <div class="ctrl-group">
+    <label>تایم‌فریم:</label>
+    <select id="ctrl-tf">
+      <option value="1min">1min</option>
+      <option value="5min" selected>5min</option>
+      <option value="15min">15min</option>
+      <option value="1h">1h</option>
+    </select>
+  </div>
+  <div class="ctrl-group">
+    <label>تعداد کندل:</label>
+    <input type="number" id="ctrl-candles" value="100" min="20" max="500">
+  </div>
+  <div class="ctrl-group">
+    <label>فیلتر پیپ:</label>
+    <input type="number" id="ctrl-pip" value="30" min="5" max="200">
+  </div>
+  <button class="btn" onclick="regenerate()">🔄 بازسازی</button>
+</div>
+
+<div id="legend">
+  <!-- L -->
+  <div class="leg-item">
+    <div style="position:relative;width:14px;height:14px">
+      <div style="width:10px;height:10px;border-radius:50%;border:2px solid var(--bull);margin:2px"></div>
+    </div>
+    <span style="color:var(--bull)">L</span> Low
+  </div>
+  <!-- H -->
+  <div class="leg-item">
+    <div style="position:relative;width:14px;height:14px">
+      <div style="width:10px;height:10px;border-radius:50%;border:2px solid var(--bear);margin:2px"></div>
+    </div>
+    <span style="color:var(--bear)">H</span> High
+  </div>
+  <!-- LL -->
+  <div class="leg-item">
+    <div style="position:relative;width:20px;height:20px;display:flex;align-items:center;justify-content:center">
+      <div style="position:absolute;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--bull);opacity:.5"></div>
+      <div style="width:10px;height:10px;border-radius:50%;border:2px solid var(--bull)"></div>
+    </div>
+    <span style="color:var(--bull)">LL</span> Lower Low
+  </div>
+  <!-- HH -->
+  <div class="leg-item">
+    <div style="position:relative;width:20px;height:20px;display:flex;align-items:center;justify-content:center">
+      <div style="position:absolute;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--bear);opacity:.5"></div>
+      <div style="width:10px;height:10px;border-radius:50%;border:2px solid var(--bear)"></div>
+    </div>
+    <span style="color:var(--bear)">HH</span> Higher High
+  </div>
+  <!-- LH -->
+  <div class="leg-item">
+    <div style="position:relative;width:16px;height:16px;display:flex;align-items:center;justify-content:center">
+      <div style="position:absolute;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--bull);opacity:.5"></div>
+      <div style="width:8px;height:8px;border-radius:50%;border:2px solid var(--bull)"></div>
+    </div>
+    <span style="color:var(--bull)">LH</span> Lower High
+  </div>
+  <!-- HL -->
+  <div class="leg-item">
+    <div style="position:relative;width:16px;height:16px;display:flex;align-items:center;justify-content:center">
+      <div style="position:absolute;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--bear);opacity:.5"></div>
+      <div style="width:8px;height:8px;border-radius:50%;border:2px solid var(--bear)"></div>
+    </div>
+    <span style="color:var(--bear)">HL</span> Higher Low
+  </div>
+  <div style="margin-left:auto;font-size:10px;color:var(--muted)">
+    خط‌چین سبز = نزولی‌ها &nbsp;|&nbsp; خط‌چین قرمز = صعودی‌ها
+  </div>
+</div>
+
+<div id="chart-wrap">
+  <div id="chart-scroll">
+    <svg id="svg"></svg>
+  </div>
+</div>
+<div id="tip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════
+//  MOCK DATA GENERATOR  (Twelvedata-compatible format)
+// ══════════════════════════════════════════════════
+function generateCandles(symbol, n, tfLabel) {
+  // Base prices per symbol
+  const bases = { 'XAU/USD': 2320, 'EUR/USD': 1.0850, 'BTC/USD': 67500 };
+  const vols  = { 'XAU/USD': 0.0008, 'EUR/USD': 0.00015, 'BTC/USD': 0.002 };
+  let   base  = bases[symbol] || 2320;
+  const vol   = vols[symbol]  || 0.0008;
+
+  const tfMs  = { '1min':60000,'5min':300000,'15min':900000,'1h':3600000 };
+  const step  = tfMs[tfLabel] || 300000;
+  const now   = Date.now();
+
+  const candles = [];
+  let trend = 1, trendLen = 0;
+
+  for (let i = 0; i < n; i++) {
+    if (trendLen++ > 8 + Math.random()*12) { trend = -trend; trendLen = 0; }
+
+    const body  = base * vol * (0.4 + Math.random() * 1.2);
+    const wick1 = body  * (0.1 + Math.random() * 0.5);
+    const wick2 = body  * (0.1 + Math.random() * 0.5);
+    const isBull = trend > 0 ? Math.random() > 0.3 : Math.random() > 0.7;
+
+    const open  = base;
+    const close = isBull ? open + body : open - body;
+    const high  = Math.max(open, close) + wick1;
+    const low   = Math.min(open, close) - wick2;
+    const ts    = now - (n - i) * step;
+
+    candles.push({
+      datetime: new Date(ts).toISOString().slice(0,16).replace('T',' '),
+      open:  +open.toFixed(symbol==='EUR/USD'?5:2),
+      high:  +high.toFixed(symbol==='EUR/USD'?5:2),
+      low:   +low.toFixed(symbol==='EUR/USD'?5:2),
+      close: +close.toFixed(symbol==='EUR/USD'?5:2),
+      volume: Math.floor(800 + Math.random()*4000)
+    });
+
+    // Drift
+    base = close + (trend * base * vol * 0.15 * Math.random());
+  }
+  return candles;
+}
+
+// ══════════════════════════════════════════════════
+//  SMC SWING DETECTION
+// ══════════════════════════════════════════════════
+function detectSwings(candles, pipFilter, symbol) {
+  // pip size
+  const pipSize = symbol === 'EUR/USD' ? 0.0001
+                : symbol === 'BTC/USD' ? 1
+                : 0.1; // XAU/USD: 1 pip ≈ $0.10
+  const minMove = pipFilter * pipSize;
+
+  // Find local extremes: a candle is a swing high/low if it's
+  // the highest/lowest in a rolling window of ±3 candles
+  const W = 3;
+  const swings = [];
+
+  for (let i = W; i < candles.length - W; i++) {
+    const c = candles[i];
+    let isHigh = true, isLow = true;
+    for (let j = i - W; j <= i + W; j++) {
+      if (j === i) continue;
+      if (candles[j].high  >= c.high) isHigh = false;
+      if (candles[j].low   <= c.low)  isLow  = false;
+    }
+    if (isHigh) swings.push({ i, type: 'H', price: c.high,  candle: c });
+    if (isLow)  swings.push({ i, type: 'L', price: c.low,   candle: c });
+  }
+
+  // Sort by index, then classify LL/HH/LH/HL
+  swings.sort((a, b) => a.i - b.i);
+
+  // Filter by pip distance from previous swing of same type
+  let lastH = null, lastL = null;
+  const filtered = [];
+
+  for (const s of swings) {
+    if (s.type === 'H') {
+      if (lastH === null || Math.abs(s.price - lastH.price) >= minMove) {
+        filtered.push(s);
+        lastH = s;
+      }
+    } else {
+      if (lastL === null || Math.abs(s.price - lastL.price) >= minMove) {
+        filtered.push(s);
+        lastL = s;
+      }
+    }
+  }
+
+  // Classify: compare to previous swing of same type
+  let prevH = null, prevL = null;
+  const classified = [];
+
+  for (const s of filtered) {
+    let label = s.type;
+    if (s.type === 'H') {
+      if (prevH !== null) {
+        label = s.price > prevH.price ? 'HH' : 'LH';
+      }
+      prevH = s;
+    } else {
+      if (prevL !== null) {
+        label = s.price < prevL.price ? 'LL' : 'HL';
+      }
+      prevL = s;
+    }
+    classified.push({ ...s, label });
+  }
+
+  return classified;
+}
+
+// ══════════════════════════════════════════════════
+//  DRAW
+// ══════════════════════════════════════════════════
+let currentCandles = [], currentSwings = [];
+
+function regenerate() {
+  const symbol  = document.getElementById('ctrl-symbol').value;
+  const tf      = document.getElementById('ctrl-tf').value;
+  const nCandles= +document.getElementById('ctrl-candles').value;
+  const pipFilt = +document.getElementById('ctrl-pip').value;
+
+  document.getElementById('hd-tf').textContent  = tf;
+  document.getElementById('hd-cnt').textContent = nCandles;
+  document.getElementById('hd-pip').textContent = pipFilt;
+  document.getElementById('hd-tf').previousSibling.textContent = symbol + ' ▸ SMC  ';
+
+  currentCandles = generateCandles(symbol, nCandles, tf);
+  currentSwings  = detectSwings(currentCandles, pipFilt, symbol);
+  drawChart(currentCandles, currentSwings, symbol);
+}
+
+function drawChart(candles, swings, symbol) {
+  const wrap   = document.getElementById('chart-scroll');
+  const wrapH  = wrap.clientHeight;
+
+  const MARGIN = { top: 20, right: 60, bottom: 30, left: 70 };
+  const candleW = 10, candleGap = 4;
+  const totalW  = candles.length * (candleW + candleGap) + MARGIN.left + MARGIN.right + 40;
+  const H       = wrapH;
+
+  const svg = d3.select('#svg')
+    .attr('width',  totalW)
+    .attr('height', H);
+  svg.selectAll('*').remove();
+
+  // ── Defs
+  const defs = svg.append('defs');
+  // Grid glow
+  const glow = defs.append('filter').attr('id','glow');
+  glow.append('feGaussianBlur').attr('stdDeviation','2.5').attr('result','b');
+  const m = glow.append('feMerge');
+  m.append('feMergeNode').attr('in','b');
+  m.append('feMergeNode').attr('in','SourceGraphic');
+
+  // ── Scales
+  const prices = candles.flatMap(c => [c.high, c.low]);
+  const yMin   = d3.min(prices) * 0.9995;
+  const yMax   = d3.max(prices) * 1.0005;
+
+  const xScale = d3.scaleLinear()
+    .domain([0, candles.length - 1])
+    .range([MARGIN.left, totalW - MARGIN.right]);
+
+  const yScale = d3.scaleLinear()
+    .domain([yMin, yMax])
+    .range([H - MARGIN.bottom, MARGIN.top]);
+
+  // ── Background grid
+  const innerW = totalW - MARGIN.left - MARGIN.right;
+  const innerH = H - MARGIN.top - MARGIN.bottom;
+
+  const yTicks = yScale.ticks(8);
+  const gridG  = svg.append('g').attr('class','grid');
+
+  yTicks.forEach(t => {
+    const y = yScale(t);
+    gridG.append('line')
+      .attr('x1', MARGIN.left).attr('y1', y)
+      .attr('x2', totalW - MARGIN.right).attr('y2', y)
+      .attr('stroke','#1a2d4a').attr('stroke-width', 1);
+  });
+
+  // ── Y Axis
+  const yAxis = d3.axisLeft(yScale)
+    .ticks(8)
+    .tickFormat(d => {
+      if (symbol === 'EUR/USD') return d.toFixed(5);
+      if (symbol === 'BTC/USD') return d3.format(',.0f')(d);
+      return d.toFixed(2);
+    });
+
+  svg.append('g')
+    .attr('transform', `translate(${MARGIN.left},0)`)
+    .call(yAxis)
+    .call(g => g.select('.domain').remove())
+    .call(g => g.selectAll('.tick line').remove())
+    .call(g => g.selectAll('.tick text')
+      .attr('fill','#3a5070').attr('font-family',"'JetBrains Mono',monospace")
+      .attr('font-size', 9.5));
+
+  // ── X Axis (time labels every ~15 candles)
+  const step = Math.max(1, Math.floor(candles.length / 8));
+  candles.forEach((c, i) => {
+    if (i % step !== 0) return;
+    const x = xScale(i);
+    svg.append('text')
+      .attr('x', x).attr('y', H - 8)
+      .attr('text-anchor','middle')
+      .attr('fill','#2a3f5a').attr('font-size', 9)
+      .attr('font-family',"'JetBrains Mono',monospace")
+      .text(c.datetime.slice(11,16));  // HH:MM
+  });
+
+  // ── Candles
+  const candleG = svg.append('g').attr('class','candles');
+
+  candles.forEach((c, i) => {
+    const x    = xScale(i);
+    const isBull = c.close >= c.open;
+    const cls  = isBull ? 'bull' : 'bear';
+    const col  = isBull ? 'var(--bull)' : 'var(--bear)';
+
+    const yOpen  = yScale(c.open);
+    const yClose = yScale(c.close);
+    const yHigh  = yScale(c.high);
+    const yLow   = yScale(c.low);
+
+    const bodyY  = Math.min(yOpen, yClose);
+    const bodyH  = Math.max(1, Math.abs(yClose - yOpen));
+
+    // Wick
+    candleG.append('line')
+      .attr('x1', x).attr('y1', yHigh)
+      .attr('x2', x).attr('y2', yLow)
+      .attr('stroke', col).attr('stroke-width', 1);
+
+    // Body
+    candleG.append('rect')
+      .attr('x', x - candleW/2)
+      .attr('y', bodyY)
+      .attr('width', candleW)
+      .attr('height', bodyH)
+      .attr('fill', isBull ? col : col)
+      .attr('opacity', isBull ? 0.9 : 0.85)
+      .attr('rx', 1);
+  });
+
+  // ── Swing connection lines (dashed, before circles so circles appear on top)
+  // Connect lows with green dashed, highs with red dashed
+  const highs = swings.filter(s => ['H','HH','LH'].includes(s.label));
+  const lows  = swings.filter(s => ['L','LL','HL'].includes(s.label));
+
+  function drawSwingLines(points, cls) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i-1], b = points[i];
+      svg.append('line')
+        .attr('class', `swing-line-${cls}`)
+        .attr('x1', xScale(a.i)).attr('y1', yScale(a.price))
+        .attr('x2', xScale(b.i)).attr('y2', yScale(b.price));
+    }
+  }
+  drawSwingLines(lows,  'bull');
+  drawSwingLines(highs, 'bear');
+
+  // ── Swing points
+  const tip = d3.select('#tip');
+  let seqNum = 1;  // sequential label counter
+
+  swings.forEach((s, idx) => {
+    const x = xScale(s.i);
+    const y = yScale(s.price);
+    const isHigh  = ['H','HH','LH'].includes(s.label);
+    const isDouble= ['HH','LL'].includes(s.label);
+    const isSingle= ['H','L'].includes(s.label);
+    const col     = isHigh ? 'var(--bear)' : 'var(--bull)';
+    const offsetY = isHigh ? -22 : 22;
+
+    const g = svg.append('g')
+      .attr('class','swing-point')
+      .style('cursor','pointer');
+
+    // Outer ring (for HH/LL = 2 rings, LH/HL = 1 extra ring, H/L = just inner)
+    if (isDouble) {
+      g.append('circle')
+        .attr('cx', x).attr('cy', y).attr('r', 12)
+        .attr('fill','none').attr('stroke', col)
+        .attr('stroke-width', 1.2).attr('opacity', 0.4)
+        .attr('filter','url(#glow)');
+    }
+    if (!isSingle) {
+      g.append('circle')
+        .attr('cx', x).attr('cy', y).attr('r', 8)
+        .attr('fill','none').attr('stroke', col)
+        .attr('stroke-width', 1.5).attr('opacity', 0.6);
+    }
+
+    // Inner filled circle
+    g.append('circle')
+      .attr('cx', x).attr('cy', y).attr('r', 4.5)
+      .attr('fill', col)
+      .attr('filter','url(#glow)');
+
+    // Label: type + number
+    const num = seqNum++;
+    g.append('text')
+      .attr('class','swing-label')
+      .attr('x', x + 7)
+      .attr('y', y + offsetY)
+      .attr('fill', col)
+      .attr('font-size', 9)
+      .text(`${s.label} #${num}`);
+
+    // Tooltip
+    g.on('mousemove', (evt) => {
+      tip.style('opacity', 1)
+        .style('left', (evt.clientX + 14) + 'px')
+        .style('top',  (evt.clientY - 10) + 'px')
+        .html(`
+          <div class="tip-title">${s.label} &nbsp;#${num}</div>
+          <div class="tip-row"><span class="tip-key">نوع</span><span style="color:${col}">${labelName(s.label)}</span></div>
+          <div class="tip-row"><span class="tip-key">قیمت</span><span>${s.price}</span></div>
+          <div class="tip-row"><span class="tip-key">زمان</span><span>${s.candle.datetime}</span></div>
+          <div class="tip-row"><span class="tip-key">کندل</span><span>#${s.i+1}</span></div>
+        `);
+    }).on('mouseleave', () => tip.style('opacity', 0));
+  });
+
+  // Scroll to right
+  wrap.scrollLeft = totalW;
+}
+
+function labelName(l) {
+  return { H:'High', L:'Low', HH:'Higher High', LL:'Lower Low', LH:'Lower High', HL:'Higher Low' }[l] || l;
+}
+
+// Init
+regenerate();
+
+// Handle window resize
+window.addEventListener('resize', () => {
+  drawChart(currentCandles, currentSwings,
+    document.getElementById('ctrl-symbol').value);
+});
+</script>
+</body>
+</html>
